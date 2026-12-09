@@ -1,0 +1,221 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phishing URL Detector</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #dbe3ee;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --safe: #16a34a;
+      --safe-bg: #ecfdf3;
+      --suspicious: #d97706;
+      --suspicious-bg: #fffbeb;
+      --phishing: #dc2626;
+      --phishing-bg: #fef2f2;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 100%);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 32px 16px;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.9rem; letter-spacing: -0.02em; }
+    .subtitle { margin: 0 0 24px; color: var(--muted); }
+    .note {
+      background: #f8fafc;
+      border: 1px solid #e5eaf1;
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #475569;
+      font-size: 0.92rem;
+      margin-bottom: 20px;
+    }
+    label { display: block; font-weight: 600; margin-bottom: 8px; }
+    .input-row { display: flex; gap: 10px; align-items: stretch; }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+    }
+    input[type="text"]:focus {
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    button {
+      padding: 12px 20px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--primary);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--primary-hover); }
+    .error {
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--error-text);
+      border-radius: 10px;
+    }
+    .result {
+      margin-top: 24px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+    }
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      border: 1px solid transparent;
+    }
+    .badge.safe { color: #166534; background: var(--safe-bg); border-color: #bbf7d0; }
+    .badge.suspicious { color: #92400e; background: var(--suspicious-bg); border-color: #fde68a; }
+    .badge.phishing { color: #991b1b; background: var(--phishing-bg); border-color: #fecaca; }
+    .score {
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .score strong { font-size: 1.25rem; }
+    .meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 6px 0 14px;
+      word-break: break-word;
+    }
+    .meta code {
+      background: #f3f4f6;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+    }
+    h2 { font-size: 1rem; margin: 0 0 10px; }
+    ul.reasons {
+      margin: 0;
+      padding-left: 20px;
+    }
+    ul.reasons li { margin: 6px 0; }
+    .muted { color: var(--muted); }
+    .footer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+    .api-hint {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .api-hint code { background: #f3f4f6; padding: 2px 6px; border-radius: 6px; }
+    @media (max-width: 640px) {
+      .card { padding: 20px; }
+      .input-row { flex-direction: column; }
+      button { width: 100%; }
+      h1 { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Phishing URL Detector</h1>
+      <p class="subtitle">Paste a URL to get a quick rule-based risk assessment. This tool analyzes the URL text only &mdash; it never opens or visits the link.</p>
+
+      <div class="note">
+        <strong>How it works:</strong> The URL is checked against common phishing indicators (IP host, missing HTTPS, suspicious keywords, risky TLDs, etc.) to produce a score from 0&ndash;100.
+      </div>
+
+      <form method="post" action="/" novalidate>
+        <label for="url">URL to check</label>
+        <div class="input-row">
+          <input type="text" id="url" name="url" placeholder="https://example.com/login" value="{{ url_value|e }}" maxlength="2000" autocomplete="off" spellcheck="false" required>
+          <button type="submit">Check URL</button>
+        </div>
+      </form>
+
+      {% if error %}
+        <div class="error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      {% if result and result.ok %}
+        {% set label = result.label %}
+        {% set badge_class = 'safe' if label == 'Safe' else ('suspicious' if label == 'Suspicious' else 'phishing') %}
+        <div class="result" aria-live="polite">
+          <div class="result-header">
+            <span class="badge {{ badge_class }}">{{ label }}</span>
+            <div class="score">Risk score: <strong>{{ result.score }}</strong> / 100</div>
+          </div>
+
+          <div class="meta">
+            <div><span class="muted">Analyzed URL:</span> <code>{{ result.normalized|e }}</code></div>
+          </div>
+
+          <h2>Reasons</h2>
+          {% if result.reasons %}
+            <ul class="reasons">
+              {% for reason in result.reasons %}
+                <li>{{ reason }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">No suspicious indicators detected.</p>
+          {% endif %}
+
+          {% if label == 'Safe' %}
+            <p class="footer">No strong phishing indicators were found. Still use caution and verify the site before entering sensitive information.</p>
+          {% elif label == 'Suspicious' %}
+            <p class="footer">Some indicators were found. Be cautious: verify the sender and the real domain before clicking or signing in.</p>
+          {% else %}
+            <p class="footer">Multiple phishing indicators were found. Do not enter credentials or personal information on this URL.</p>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="api-hint">
+        API: <code>POST /api/check</code> with JSON <code>{"url": "..."}</code> &rarr; <code>{"label","score","reasons"}</code>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
