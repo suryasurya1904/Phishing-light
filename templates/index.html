@@ -133,6 +133,22 @@
     }
     .notice svg { flex: 0 0 auto; margin-top: 2px; color: #3b6fd6; }
     .form-section { margin-top: 24px; }
+    .bulk-section {
+      margin-top: 28px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+    .bulk-section h2 { margin: 0 0 6px; font-size: 1.05rem; }
+    .bulk-description { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+    input[type="file"] {
+      flex: 1;
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid #c8d7ea;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--text);
+    }
     .label-row {
       display: flex;
       align-items: baseline;
@@ -585,6 +601,25 @@
             <button type="button" class="example-chip" data-url="http://192.168.0.1/login">IP address login</button>
           </div>
         </form>
+      </section>
+
+      <section class="bulk-section" aria-labelledby="bulk-label">
+        <h2 id="bulk-label">Bulk URL check</h2>
+        <p class="bulk-description">Upload a UTF-8 CSV with a <code>url</code> column (up to 500 URLs, 1 MB). Results download as a CSV.</p>
+        <form method="post" action="/bulk-check" enctype="multipart/form-data">
+          <div class="input-row">
+            <input type="file" name="file" accept=".csv,text/csv" required aria-label="CSV file">
+            <button type="submit" class="submit-btn">Upload &amp; Download Results</button>
+          </div>
+        </form>
+        {% if bulk_error %}
+          <div class="error" role="alert" aria-live="assertive">
+            <div>
+              <div class="error-title">Couldn't process that CSV</div>
+              <p>{{ bulk_error }}</p>
+            </div>
+          </div>
+        {% endif %}
       </section>
 
       {% if error %}

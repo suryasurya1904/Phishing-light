@@ -7,6 +7,7 @@ It uses a **rule-based scoring engine** (no dataset, no training, no heavy libra
 ## Features
 
 - Web form + result page (single page)
+- Bulk URL checking from CSV with downloadable results
 - Rule-based scoring with transparent reasons
 - JSON API: `POST /api/check`
 - Fast response (< 100 ms typical), works offline
@@ -97,6 +98,18 @@ curl -X POST http://127.0.0.1:5000/api/check \
   -H "Content-Type: application/json" \
   -d '{"url":"http://192.168.1.5/secure-login@bank.xyz"}'
 ```
+
+## Bulk CSV checking
+
+Use the **Bulk URL check** section on the home page to upload a UTF-8 CSV with a `url` column. The app checks up to 500 URLs per upload and downloads `phish-lite-results.csv`, containing each input URL, normalized URL, verdict, score, and reasons. Invalid URLs are included with an `Error` verdict and explanation. Uploads are limited to 1 MB.
+
+```csv
+url
+https://www.google.com
+http://bit.ly/3xYz
+```
+
+The app only analyzes URL text; it does not visit or fetch any submitted URLs.
 
 ### `GET /healthz`
 Simple health check endpoint for deployment platforms. Returns `{"status":"ok"}`.

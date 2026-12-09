@@ -4,15 +4,29 @@ Single-file Flask app: URL normalization, rule-based scoring, web UI + JSON API.
 
 from __future__ import annotations
 
+import csv
+import io
 import ipaddress
 import os
 import re
 from urllib.parse import urlsplit
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, send_file
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 4096  # small guard; we also check length explicitly
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
+MAX_BULK_URLS = 500
+MAX_REQUEST_LENGTH = 4096
+
+
+@app.before_request
+def limit_non_bulk_request_size():
+    if (
+        request.endpoint != "bulk_check"
+        and request.content_length is not None
+        and request.content_length > MAX_REQUEST_LENGTH
+    ):
+        abort(413)
 
 # --- Tunable config (thresholds and weights) ---
 CONFIG = {
@@ -298,6 +312,72 @@ def index():
         if not result.get("ok"):
             error = result.get("error", "Invalid input.")
     return render_template("index.html", result=result, error=error, url_value=url_value)
+
+
+@app.post("/bulk-check")
+def bulk_check():
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        return render_template("index.html", bulk_error="Choose a CSV file to upload.")
+
+    try:
+        contents = upload.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return render_template("index.html", bulk_error="The CSV file must use UTF-8 encoding.")
+
+    try:
+        reader = csv.DictReader(io.StringIO(contents, newline=""), strict=True)
+        if not reader.fieldnames or not any(name and name.strip().lower() == "url" for name in reader.fieldnames):
+            return render_template("index.html", bulk_error="CSV must include a column named 'url'.")
+
+        url_column = next(name for name in reader.fieldnames if name and name.strip().lower() == "url")
+        results = []
+        for row in reader:
+            if not any(value and value.strip() for value in row.values() if isinstance(value, str)):
+                continue
+            if len(results) >= MAX_BULK_URLS:
+                return render_template(
+                    "index.html",
+                    bulk_error=f"CSV can contain at most {MAX_BULK_URLS} URLs.",
+                )
+
+            raw_url = row.get(url_column) or ""
+            result = score_url(raw_url)
+            results.append({
+                "url": result.get("input", raw_url.strip()),
+                "normalized_url": result.get("normalized", ""),
+                "label": result.get("label", "Error"),
+                "score": result.get("score", ""),
+                "reasons": "; ".join(result.get("reasons", [])) if result.get("ok") else result.get("error", "Invalid URL."),
+            })
+    except csv.Error:
+        return render_template("index.html", bulk_error="The CSV file could not be parsed.")
+
+    if not results:
+        return render_template("index.html", bulk_error="CSV must contain at least one URL.")
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["URL", "Normalized URL", "Verdict", "Score", "Reasons"])
+    for result in results:
+        row = [
+            result["url"],
+            result["normalized_url"],
+            result["label"],
+            result["score"],
+            result["reasons"],
+        ]
+        writer.writerow([
+            "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value
+            for value in row
+        ])
+
+    return send_file(
+        io.BytesIO(output.getvalue().encode("utf-8-sig")),
+        mimetype="text/csv; charset=utf-8",
+        as_attachment=True,
+        download_name="phish-lite-results.csv",
+    )
 
 
 @app.post("/api/check")
