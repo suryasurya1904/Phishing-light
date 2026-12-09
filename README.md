@@ -19,7 +19,9 @@ phish-lite/
   app.py              # Flask app + score_url() rules
   templates/
     index.html        # Form and result page
-  requirements.txt    # Flask only
+  requirements.txt    # Flask + gunicorn (for deploy)
+  Procfile            # Render/Heroku-style process command
+  runtime.txt         # Python runtime hint
   README.md
 ```
 
@@ -44,6 +46,23 @@ cd phish-lite
 python3 -m pip install -r requirements.txt
 python3 app.py
 ```
+
+## Deploy on Render (recommended for this prototype)
+
+This repo is ready to deploy as a **Render Web Service**.
+
+1. Push this folder to GitHub (the repo root should contain `app.py`, `requirements.txt`, `Procfile`).
+2. In Render: **New +** → **Web Service** → connect the GitHub repo.
+3. Use these settings:
+   - **Runtime:** Python
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `gunicorn app:app --bind 0.0.0.0:$PORT`
+   - **Health Check Path (optional):** `/healthz`
+4. Deploy. Render will provide a public HTTPS URL.
+
+Notes:
+- The app binds to `0.0.0.0` and reads the `PORT` environment variable automatically (Render sets this).
+- No database or external services are required.
 
 ## API
 
@@ -79,21 +98,24 @@ curl -X POST http://127.0.0.1:5000/api/check \
   -d '{"url":"http://192.168.1.5/secure-login@bank.xyz"}'
 ```
 
+### `GET /healthz`
+Simple health check endpoint for deployment platforms. Returns `{"status":"ok"}`.
+
 ## Scoring rules (tunable)
 
 Rules and weights are defined in the `CONFIG` dictionary at the top of `app.py` so they are easy to tune.
 
 | Rule | Points |
 |---|---:|
-| Host is an IP address | +25 (configured as 45 in this build for stronger detection) |
+| Host is an IP address | +45 |
 | `@` in URL | +15 |
 | No HTTPS | +10 |
 | URL longer than 75 characters | +10 |
 | 3 or more subdomains | +10 |
-| 2 or more hyphens in host | +10 (configured as 15) |
+| 2 or more hyphens in host | +15 |
 | Suspicious keyword in host/path (login, verify, secure, account, update, bank, etc.), 5 each (capped) | +5 to +20 |
-| URL shortener domain (bit.ly, tinyurl, etc.) | +15 (configured as 20) |
-| Risky TLD (.xyz, .top, .tk, .click, etc.) | +10 (configured as 15) |
+| URL shortener domain (bit.ly, tinyurl, etc.) | +20 |
+| Risky TLD (.xyz, .top, .tk, .click, etc.) | +15 |
 | Punycode (`xn--`) in host | +15 |
 | Trusted-domain whitelist match (e.g. google.com, github.com) | Score set to 0 |
 
