@@ -6,216 +6,799 @@
   <title>Phishing URL Detector</title>
   <style>
     :root {
-      --bg: #f6f8fb;
+      --bg: #f4f7fb;
+      --bg-accent: #eaf1ff;
       --card: #ffffff;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #dbe3ee;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --safe: #16a34a;
+      --card-soft: #f8fafc;
+      --text: #172033;
+      --muted: #5f6f85;
+      --border: #d9e3ef;
+      --border-strong: #bfd3ea;
+      --primary: #1f5eff;
+      --primary-hover: #174bcc;
+      --primary-soft: #edf3ff;
+      --safe: #15803d;
       --safe-bg: #ecfdf3;
-      --suspicious: #d97706;
+      --safe-border: #bfe7cd;
+      --suspicious: #b45309;
       --suspicious-bg: #fffbeb;
-      --phishing: #dc2626;
+      --suspicious-border: #f3d89a;
+      --phishing: #c81e1e;
       --phishing-bg: #fef2f2;
-      --error-bg: #fef2f2;
-      --error-border: #fecaca;
-      --error-text: #991b1b;
+      --phishing-border: #f3c7c7;
+      --error-bg: #fff5f5;
+      --error-border: #f3caca;
+      --error-text: #9b1c1c;
+      --shadow: 0 10px 30px rgba(23, 32, 51, 0.07);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --transition: 160ms ease;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 100%);
+      background:
+        radial-gradient(900px 350px at 10% -10%, #dfeaff 0%, transparent 70%),
+        linear-gradient(180deg, var(--bg-accent) 0%, var(--bg) 38%);
       color: var(--text);
       line-height: 1.5;
-      padding: 32px 16px;
+      padding: 28px 16px 40px;
+      min-height: 100vh;
     }
-    .container { max-width: 860px; margin: 0 auto; }
+    .container { max-width: 920px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2b6bff 0%, #4f8bff 100%);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 18px rgba(31, 94, 255, 0.28);
+      flex: 0 0 auto;
+    }
+    .logo svg { width: 24px; height: 24px; display: block; }
+    .brand-title {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.75);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: #51627a;
+      font-size: 0.85rem;
+      backdrop-filter: blur(4px);
+    }
+    .pill-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #22a06a;
+      box-shadow: 0 0 0 4px rgba(34, 160, 106, 0.12);
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--radius);
       padding: 28px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      box-shadow: var(--shadow);
     }
-    h1 { margin: 0 0 8px; font-size: 1.9rem; letter-spacing: -0.02em; }
-    .subtitle { margin: 0 0 24px; color: var(--muted); }
-    .note {
-      background: #f8fafc;
-      border: 1px solid #e5eaf1;
-      border-radius: 10px;
-      padding: 12px 14px;
-      color: #475569;
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 2rem;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 1rem;
+    }
+    .notice {
+      margin-top: 20px;
+      padding: 14px 16px;
+      background: #f7faff;
+      border: 1px solid #dfe9f8;
+      border-radius: 12px;
+      color: #4f627b;
       font-size: 0.92rem;
-      margin-bottom: 20px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
     }
-    label { display: block; font-weight: 600; margin-bottom: 8px; }
-    .input-row { display: flex; gap: 10px; align-items: stretch; }
-    input[type="text"] {
+    .notice svg { flex: 0 0 auto; margin-top: 2px; color: #3b6fd6; }
+    .form-section { margin-top: 24px; }
+    .label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    label { font-weight: 650; font-size: 0.96rem; }
+    .label-hint { color: var(--muted); font-size: 0.85rem; }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .input-wrap {
+      position: relative;
       flex: 1;
       min-width: 0;
-      padding: 12px 14px;
+    }
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #7b8ba1;
+      pointer-events: none;
+      display: flex;
+    }
+    input[type="text"] {
+      width: 100%;
+      min-width: 0;
+      padding: 14px 44px 14px 44px;
       font-size: 1rem;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
+      line-height: 1.3;
+      border: 1px solid #c8d7ea;
+      border-radius: 12px;
       outline: none;
       background: #fff;
+      color: var(--text);
+      transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
+      min-height: 48px;
     }
+    input[type="text"]::placeholder { color: #8a98aa; }
+    input[type="text"]:hover { border-color: #9fb7d8; }
     input[type="text"]:focus {
-      border-color: #93c5fd;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+      border-color: #7ea7f3;
+      box-shadow: 0 0 0 4px rgba(31, 94, 255, 0.10);
     }
-    button {
-      padding: 12px 20px;
+    .clear-btn {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: #70829a;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .clear-btn:hover { background: #f1f5f9; color: #334155; }
+    .clear-btn:focus-visible, button:focus-visible, .example-chip:focus-visible {
+      outline: 2px solid #5b93f5;
+      outline-offset: 2px;
+    }
+    .submit-btn {
+      padding: 14px 22px;
       font-size: 1rem;
-      font-weight: 600;
+      font-weight: 650;
       color: #fff;
       background: var(--primary);
       border: none;
-      border-radius: 10px;
+      border-radius: 12px;
       cursor: pointer;
       white-space: nowrap;
+      min-height: 48px;
+      min-width: 132px;
+      transition: background-color var(--transition), transform var(--transition), box-shadow var(--transition);
+      box-shadow: 0 4px 10px rgba(31, 94, 255, 0.18);
     }
-    button:hover { background: var(--primary-hover); }
+    .submit-btn:hover { background: var(--primary-hover); }
+    .submit-btn:active { transform: translateY(1px); }
+    .submit-btn:disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .submit-inner { display: inline-flex; align-items: center; gap: 10px; }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      display: none;
+      animation: spin 0.8s linear infinite;
+    }
+    .is-loading .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .examples {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px 10px;
+      flex-wrap: wrap;
+    }
+    .examples-label {
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin-right: 4px;
+    }
+    .example-chip {
+      appearance: none;
+      border: 1px solid #d6e2f2;
+      background: #fbfdff;
+      color: #35516f;
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .example-chip:hover {
+      background: var(--primary-soft);
+      border-color: #bcd2f7;
+      color: #1e4f9e;
+    }
+
     .error {
-      margin-top: 16px;
-      padding: 12px 14px;
+      margin-top: 18px;
+      padding: 14px 16px;
       background: var(--error-bg);
       border: 1px solid var(--error-border);
       color: var(--error-text);
-      border-radius: 10px;
+      border-radius: 12px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
     }
+    .error svg { flex: 0 0 auto; margin-top: 2px; }
+    .error-title { font-weight: 650; margin-bottom: 2px; }
+    .error p { margin: 0; }
+
     .result {
-      margin-top: 24px;
-      padding-top: 22px;
+      margin-top: 26px;
+      padding-top: 24px;
       border-top: 1px solid var(--border);
+      scroll-margin-top: 16px;
     }
-    .result-header {
+    .result-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      background: #fcfdff;
+    }
+    .result-card.safe { background: #f7fcf9; border-color: var(--safe-border); }
+    .result-card.suspicious { background: #fffdfa; border-color: var(--suspicious-border); }
+    .result-card.phishing { background: #fffafa; border-color: var(--phishing-border); }
+
+    .result-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .verdict-wrap { min-width: 0; }
+    .verdict-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 10px;
+    }
+    .badge-row {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 14px;
     }
     .badge {
       display: inline-flex;
       align-items: center;
-      padding: 8px 14px;
+      gap: 8px;
+      padding: 9px 14px;
       border-radius: 999px;
-      font-weight: 700;
-      font-size: 0.95rem;
+      font-weight: 750;
+      font-size: 1rem;
       border: 1px solid transparent;
     }
-    .badge.safe { color: #166534; background: var(--safe-bg); border-color: #bbf7d0; }
-    .badge.suspicious { color: #92400e; background: var(--suspicious-bg); border-color: #fde68a; }
-    .badge.phishing { color: #991b1b; background: var(--phishing-bg); border-color: #fecaca; }
-    .score {
-      font-size: 1.05rem;
-      color: var(--text);
+    .badge.safe { color: #166534; background: var(--safe-bg); border-color: #ccebd6; }
+    .badge.suspicious { color: #92400e; background: var(--suspicious-bg); border-color: #f5dea0; }
+    .badge.phishing { color: #991b1b; background: var(--phishing-bg); border-color: #f2cdcd; }
+    .badge-icon { width: 18px; height: 18px; display: inline-flex; }
+    .verdict-summary {
+      margin: 12px 0 0;
+      color: #42536a;
+      max-width: 620px;
     }
-    .score strong { font-size: 1.25rem; }
-    .meta {
-      color: var(--muted);
-      font-size: 0.92rem;
-      margin: 6px 0 14px;
-      word-break: break-word;
+
+    .score-panel {
+      min-width: 240px;
+      flex: 0 1 320px;
+      margin-left: auto;
     }
-    .meta code {
-      background: #f3f4f6;
-      padding: 2px 6px;
-      border-radius: 6px;
-      font-size: 0.88em;
+    .score-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
     }
-    h2 { font-size: 1rem; margin: 0 0 10px; }
-    ul.reasons {
+    .score-title { font-size: 0.88rem; color: #5f6f85; font-weight: 600; }
+    .score-value { font-size: 0.95rem; color: var(--text); }
+    .score-value strong { font-size: 1.35rem; font-weight: 750; letter-spacing: -0.01em; }
+    .meter {
+      width: 100%;
+      height: 12px;
+      background: #e8eef6;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #dbe5f1;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 300ms ease;
+      min-width: 0;
+    }
+    .meter-fill.safe { background: linear-gradient(90deg, #34a853, #6bcf8a); }
+    .meter-fill.suspicious { background: linear-gradient(90deg, #f0a43a, #d97706); }
+    .meter-fill.phishing { background: linear-gradient(90deg, #ef6a5a, #d93025); }
+    .meter-scale {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: #72829a;
+    }
+
+    .url-box {
+      margin-top: 18px;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.7);
+      border: 1px solid #dbe5f1;
+      border-radius: 10px;
+    }
+    .url-box-label {
+      font-size: 0.8rem;
+      color: #64748b;
+      font-weight: 650;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .url-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      justify-content: space-between;
+    }
+    .url-text {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.9rem;
+      color: #24364d;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      flex: 1;
+      min-width: 0;
+    }
+    .copy-btn {
+      border: 1px solid #d3deea;
+      background: #fff;
+      color: #4a5f7a;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all var(--transition);
+    }
+    .copy-btn:hover { background: #f8fafc; border-color: #bfcddd; color: #24364d; }
+    .copy-btn.copied { color: #166534; border-color: #bfe0ca; background: #f3fbf6; }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 18px;
+      margin-top: 20px;
+    }
+    .detail-panel {
+      padding: 18px;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid #dbe5f1;
+      border-radius: 12px;
+      min-width: 0;
+    }
+    .detail-panel h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: #1f2f45;
+    }
+    .reasons {
       margin: 0;
       padding-left: 20px;
+      color: #33475f;
     }
-    ul.reasons li { margin: 6px 0; }
-    .muted { color: var(--muted); }
-    .footer {
-      margin-top: 18px;
-      color: var(--muted);
-      font-size: 0.86rem;
+    .reasons li { margin: 8px 0; padding-left: 2px; }
+    .reasons li::marker { color: #6b7f99; }
+    .no-reasons {
+      margin: 0;
+      color: #4f657f;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
     }
+    .no-reasons svg { color: #1f8f52; flex: 0 0 auto; margin-top: 2px; }
+    .advice {
+      margin: 0;
+      color: #425772;
+      font-size: 0.94rem;
+    }
+    .advice-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      color: #4a5f78;
+      font-size: 0.9rem;
+    }
+    .advice-list li { margin: 6px 0; }
+
     .api-hint {
       margin-top: 24px;
       padding-top: 18px;
-      border-top: 1px dashed var(--border);
+      border-top: 1px dashed #d5e0ee;
       color: var(--muted);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
     }
-    .api-hint code { background: #f3f4f6; padding: 2px 6px; border-radius: 6px; }
+    .api-hint code {
+      background: #f3f6fa;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.92em;
+      color: #40546d;
+    }
+    .api-text { min-width: 0; }
+    .footer-note { color: #70829a; font-size: 0.84rem; }
+
+    @media (max-width: 760px) {
+      .details-grid { grid-template-columns: 1fr; }
+      .score-panel { min-width: 100%; margin-left: 0; }
+    }
     @media (max-width: 640px) {
+      body { padding: 18px 12px 28px; }
       .card { padding: 20px; }
+      .hero h1 { font-size: 1.65rem; }
       .input-row { flex-direction: column; }
-      button { width: 100%; }
-      h1 { font-size: 1.6rem; }
+      .submit-btn { width: 100%; }
+      .url-row { flex-direction: column; align-items: flex-start; }
+      .copy-btn { align-self: flex-start; }
+      .topbar { margin-bottom: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="card">
-      <h1>Phishing URL Detector</h1>
-      <p class="subtitle">Paste a URL to get a quick rule-based risk assessment. This tool analyzes the URL text only &mdash; it never opens or visits the link.</p>
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"></path>
+            <path d="M9 12l2 2 4-5"></path>
+          </svg>
+        </div>
+        <div>
+          <p class="brand-title">Phish-Lite</p>
+          <p class="brand-sub">Rule-based URL risk check</p>
+        </div>
+      </div>
+      <div class="pill" aria-label="Analysis mode">
+        <span class="pill-dot" aria-hidden="true"></span>
+        <span>Text-only analysis. No links opened.</span>
+      </div>
+    </div>
 
-      <div class="note">
-        <strong>How it works:</strong> The URL is checked against common phishing indicators (IP host, missing HTTPS, suspicious keywords, risky TLDs, etc.) to produce a score from 0&ndash;100.
+    <main class="card">
+      <div class="hero">
+        <h1>Check a link before you trust it</h1>
+        <p>Paste a URL to get a quick phishing risk assessment. We inspect the URL text for common warning signs and explain the result in plain language.</p>
       </div>
 
-      <form method="post" action="/" novalidate>
-        <label for="url">URL to check</label>
-        <div class="input-row">
-          <input type="text" id="url" name="url" placeholder="https://example.com/login" value="{{ url_value|e }}" maxlength="2000" autocomplete="off" spellcheck="false" required>
-          <button type="submit">Check URL</button>
-        </div>
-      </form>
+      <div class="notice">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7v5l3 2"></path>
+        </svg>
+        <div><strong>Private &amp; fast:</strong> the URL is analyzed locally by this app and is <strong>never visited or fetched</strong>. Use the result as a signal, not a guarantee.</div>
+      </div>
+
+      <section class="form-section" aria-labelledby="url-label">
+        <form method="post" action="/" id="check-form" novalidate>
+          <div class="label-row">
+            <label id="url-label" for="url">URL to check</label>
+            <span class="label-hint">Supports http/https links (max 2000 characters)</span>
+          </div>
+          <div class="input-row">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                </svg>
+              </span>
+              <input type="text" id="url" name="url" placeholder="https://example.com/login" value="{{ url_value|e }}" maxlength="2000" autocomplete="off" spellcheck="false" autocapitalize="none" inputmode="url" required aria-describedby="url-help">
+              <button type="button" class="clear-btn" id="clear-btn" aria-label="Clear URL" title="Clear">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18"></path>
+                </svg>
+              </button>
+            </div>
+            <button type="submit" class="submit-btn" id="submit-btn">
+              <span class="submit-inner">
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="btn-text">Check URL</span>
+              </span>
+            </button>
+          </div>
+          <div id="url-help" class="examples" aria-label="Example URLs">
+            <span class="examples-label">Try an example:</span>
+            <button type="button" class="example-chip" data-url="https://www.google.com">Safe (google.com)</button>
+            <button type="button" class="example-chip" data-url="http://bit.ly/3xYz">Suspicious short link</button>
+            <button type="button" class="example-chip" data-url="http://secure-login.paypal-verify.xyz/account">Phishing look‑alike</button>
+            <button type="button" class="example-chip" data-url="http://192.168.0.1/login">IP address login</button>
+          </div>
+        </form>
+      </section>
 
       {% if error %}
-        <div class="error" role="alert">{{ error }}</div>
+        <div class="error" role="alert" aria-live="assertive">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5"></path>
+            <path d="M12 15h.01"></path>
+          </svg>
+          <div>
+            <div class="error-title">Couldn't check that URL</div>
+            <p>{{ error }}</p>
+          </div>
+        </div>
       {% endif %}
 
       {% if result and result.ok %}
         {% set label = result.label %}
         {% set badge_class = 'safe' if label == 'Safe' else ('suspicious' if label == 'Suspicious' else 'phishing') %}
-        <div class="result" aria-live="polite">
-          <div class="result-header">
-            <span class="badge {{ badge_class }}">{{ label }}</span>
-            <div class="score">Risk score: <strong>{{ result.score }}</strong> / 100</div>
+        {% set score = result.score %}
+        <section class="result" id="result" aria-live="polite">
+          <div class="result-card {{ badge_class }}">
+            <div class="result-top">
+              <div class="verdict-wrap">
+                <div class="verdict-label">Verdict</div>
+                <div class="badge-row">
+                  <span class="badge {{ badge_class }}">
+                    <span class="badge-icon" aria-hidden="true">
+                      {% if label == 'Safe' %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg>
+                      {% elif label == 'Suspicious' %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><path d="M12 3 22 20H2L12 3z"></path><path d="M12 9v4"></path><path d="M12 16h.01"></path></svg>
+                      {% else %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><circle cx="12" cy="12" r="9"></circle><path d="M9 9l6 6M15 9l-6 6"></path></svg>
+                      {% endif %}
+                    </span>
+                    {{ label }}
+                  </span>
+                </div>
+                <p class="verdict-summary">
+                  {% if label == 'Safe' %}
+                    No strong phishing indicators were found in the URL text. Still verify the site before entering sensitive information.
+                  {% elif label == 'Suspicious' %}
+                    Some warning signs were found. Treat this link with caution and verify the real destination before signing in or clicking further.
+                  {% else %}
+                    Multiple phishing indicators were found. Avoid entering passwords or personal information on this link.
+                  {% endif %}
+                </p>
+              </div>
+
+              <div class="score-panel" aria-label="Risk score">
+                <div class="score-head">
+                  <span class="score-title">Risk score</span>
+                  <span class="score-value"><strong>{{ score }}</strong> / 100</span>
+                </div>
+                <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ score }}" aria-label="Risk score {{ score }} out of 100">
+                  <div class="meter-fill {{ badge_class }}" style="width: {{ score }}%;"></div>
+                </div>
+                <div class="meter-scale" aria-hidden="true">
+                  <span>0 Safe</span>
+                  <span>30</span>
+                  <span>60</span>
+                  <span>100</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="url-box">
+              <div class="url-box-label">Analyzed URL</div>
+              <div class="url-row">
+                <p class="url-text" id="analyzed-url">{{ result.normalized|e }}</p>
+                <button type="button" class="copy-btn" id="copy-btn" data-copy-target="analyzed-url" aria-label="Copy analyzed URL">Copy URL</button>
+              </div>
+            </div>
+
+            <div class="details-grid">
+              <div class="detail-panel">
+                <h2>Why this verdict</h2>
+                {% if result.reasons %}
+                  <ul class="reasons">
+                    {% for reason in result.reasons %}
+                      <li>{{ reason }}</li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <p class="no-reasons">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg>
+                    <span>No suspicious indicators were detected by the current rules.</span>
+                  </p>
+                {% endif %}
+              </div>
+
+              <div class="detail-panel">
+                <h2>Recommended next step</h2>
+                {% if label == 'Safe' %}
+                  <p class="advice">This URL looks low-risk based on the checks performed.</p>
+                  <ul class="advice-list">
+                    <li>Confirm the domain is the one you intended to visit.</li>
+                    <li>Be cautious with unexpected login or payment requests.</li>
+                  </ul>
+                {% elif label == 'Suspicious' %}
+                  <p class="advice">There are warning signs worth a closer look.</p>
+                  <ul class="advice-list">
+                    <li>Open the site by typing the official domain manually.</li>
+                    <li>Check the sender/source of the link.</li>
+                    <li>Avoid entering credentials until you verify it.</li>
+                  </ul>
+                {% else %}
+                  <p class="advice">This link shows strong phishing patterns.</p>
+                  <ul class="advice-list">
+                    <li>Do not enter passwords, OTPs, or payment details.</li>
+                    <li>If it claims to be a known service, go to the official site directly.</li>
+                    <li>Report the message/link to the relevant provider.</li>
+                  </ul>
+                {% endif %}
+              </div>
+            </div>
           </div>
-
-          <div class="meta">
-            <div><span class="muted">Analyzed URL:</span> <code>{{ result.normalized|e }}</code></div>
-          </div>
-
-          <h2>Reasons</h2>
-          {% if result.reasons %}
-            <ul class="reasons">
-              {% for reason in result.reasons %}
-                <li>{{ reason }}</li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="muted">No suspicious indicators detected.</p>
-          {% endif %}
-
-          {% if label == 'Safe' %}
-            <p class="footer">No strong phishing indicators were found. Still use caution and verify the site before entering sensitive information.</p>
-          {% elif label == 'Suspicious' %}
-            <p class="footer">Some indicators were found. Be cautious: verify the sender and the real domain before clicking or signing in.</p>
-          {% else %}
-            <p class="footer">Multiple phishing indicators were found. Do not enter credentials or personal information on this URL.</p>
-          {% endif %}
-        </div>
+        </section>
       {% endif %}
 
       <div class="api-hint">
-        API: <code>POST /api/check</code> with JSON <code>{"url": "..."}</code> &rarr; <code>{"label","score","reasons"}</code>
+        <div class="api-text">API: <code>POST /api/check</code> with JSON <code>{"url":"..."}</code> &rarr; <code>{"label","score","reasons"}</code></div>
+        <div class="footer-note">Prototype &bull; Rule-based scoring &bull; No URL fetching</div>
       </div>
-    </div>
+    </main>
   </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('check-form');
+      var input = document.getElementById('url');
+      var submitBtn = document.getElementById('submit-btn');
+      var clearBtn = document.getElementById('clear-btn');
+      var copyBtn = document.getElementById('copy-btn');
+      var result = document.getElementById('result');
+
+      function updateClear() {
+        if (!clearBtn || !input) return;
+        clearBtn.style.display = input.value.trim().length ? 'inline-flex' : 'none';
+      }
+
+      if (input) {
+        updateClear();
+        input.addEventListener('input', updateClear);
+        // Focus input on first load when there's no result to review.
+        if (!result && !input.value) {
+          try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+        }
+      }
+
+      if (clearBtn && input) {
+        clearBtn.addEventListener('click', function () {
+          input.value = '';
+          updateClear();
+          input.focus();
+        });
+      }
+
+      document.querySelectorAll('.example-chip[data-url]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          if (!input) return;
+          input.value = chip.getAttribute('data-url') || '';
+          updateClear();
+          input.focus();
+          input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
+      });
+
+      if (form && submitBtn && input) {
+        form.addEventListener('submit', function () {
+          var value = input.value.trim();
+          if (!value) return;
+          submitBtn.disabled = true;
+          submitBtn.classList.add('is-loading');
+          var text = submitBtn.querySelector('.btn-text');
+          if (text) text.textContent = 'Checking...';
+        });
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async function () {
+          var targetId = copyBtn.getAttribute('data-copy-target');
+          var el = targetId ? document.getElementById(targetId) : null;
+          var text = el ? el.textContent : '';
+          if (!text) return;
+          try {
+            await navigator.clipboard.writeText(text);
+            copyBtn.textContent = 'Copied!';
+            copyBtn.classList.add('copied');
+            setTimeout(function () {
+              copyBtn.textContent = 'Copy URL';
+              copyBtn.classList.remove('copied');
+            }, 1600);
+          } catch (e) {
+            // Fallback for older browsers / non-secure contexts
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); copyBtn.textContent = 'Copied!'; } catch (err) { copyBtn.textContent = 'Copy failed'; }
+            document.body.removeChild(ta);
+            setTimeout(function () { copyBtn.textContent = 'Copy URL'; }, 1600);
+          }
+        });
+      }
+
+      // If there is a result, keep it visible after form post.
+      if (result) {
+        result.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    })();
+  </script>
 </body>
 </html>
