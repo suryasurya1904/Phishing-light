@@ -544,6 +544,386 @@
     flashButton(shareButton, shared ? "Copied!" : "Copy failed");
   });
 
+  /* ---------------- Bulk CSV ---------------- */
+
+  var bulkSection = document.getElementById("bulk");
+  var bulkForm = document.getElementById("bulk-form");
+  var bulkInput = document.getElementById("bulk-file");
+  var bulkSubmit = document.getElementById("bulk-submit");
+  var bulkSubmitLabel = document.getElementById("bulk-submit-label");
+  var bulkSpinner = document.getElementById("bulk-spinner");
+  var bulkFileInfo = document.getElementById("bulk-file-info");
+  var bulkProgress = document.getElementById("bulk-progress");
+  var bulkProgressBar = document.getElementById("bulk-progressbar");
+  var bulkProgressFill = document.getElementById("bulk-progress-fill");
+  var bulkStatus = document.getElementById("bulk-status");
+  var bulkError = document.getElementById("bulk-error");
+  var bulkErrorText = document.getElementById("bulk-error-text");
+  var bulkServerError = document.getElementById("bulk-server-error");
+  var bulkSummary = document.getElementById("bulk-summary");
+  var bulkSummaryTotal = document.getElementById("bulk-summary-total");
+  var bulkSummaryGrid = document.getElementById("bulk-summary-grid");
+  var bulkDownload = document.getElementById("bulk-download");
+
+  function readBulkLimit(attribute, fallback) {
+    var value = Number(bulkSection && bulkSection.getAttribute(attribute));
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  }
+
+  var bulkMaxBytes = readBulkLimit("data-max-upload-bytes", 10 * 1024 * 1024);
+  var bulkMaxMb = readBulkLimit("data-max-upload-mb", 10);
+  var bulkMaxRows = readBulkLimit("data-max-rows", 20000);
+  var bulkIsUploading = false;
+  var bulkDownloadUrl = null;
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+    if (bytes < 1024) return bytes + " B";
+    var kilobytes = bytes / 1024;
+    if (kilobytes < 1024) return kilobytes.toFixed(1) + " KB";
+    return (kilobytes / 1024).toFixed(1) + " MB";
+  }
+
+  function setBulkStatus(message) {
+    if (bulkStatus) bulkStatus.textContent = message;
+  }
+
+  function setBulkProgress(percent) {
+    var value = Math.max(0, Math.min(100, Math.round(percent)));
+    if (bulkProgressBar) bulkProgressBar.setAttribute("aria-valuenow", String(value));
+    if (bulkProgressFill) bulkProgressFill.style.width = value + "%";
+  }
+
+  function showBulkError(message) {
+    if (bulkErrorText) bulkErrorText.textContent = message;
+    if (bulkError) bulkError.hidden = false;
+    if (bulkProgress) bulkProgress.hidden = true;
+    setBulkStatus("");
+  }
+
+  function clearBulkError() {
+    if (bulkError) bulkError.hidden = true;
+    if (bulkErrorText) bulkErrorText.textContent = "";
+    if (bulkServerError) bulkServerError.hidden = true;
+  }
+
+  function resetBulkOutput() {
+    clearBulkError();
+    if (bulkSummary) bulkSummary.hidden = true;
+    if (bulkProgress) {
+      bulkProgress.hidden = true;
+      bulkProgress.classList.remove("is-processing");
+    }
+    setBulkProgress(0);
+    if (bulkDownloadUrl) {
+      URL.revokeObjectURL(bulkDownloadUrl);
+      bulkDownloadUrl = null;
+    }
+  }
+
+  function setBulkLoading(loading) {
+    bulkIsUploading = loading;
+    if (bulkSubmit) {
+      bulkSubmit.disabled = loading;
+      bulkSubmit.setAttribute("aria-busy", loading ? "true" : "false");
+    }
+    if (bulkInput) bulkInput.disabled = loading;
+    if (bulkSpinner) bulkSpinner.hidden = !loading;
+    if (bulkSubmitLabel) {
+      bulkSubmitLabel.textContent = loading
+        ? "Processing…"
+        : "Upload & download results";
+    }
+  }
+
+  function estimateCsvRows(text) {
+    var lines = text.split(/\r\n|\n|\r/);
+    var rows = 0;
+    for (var index = 0; index < lines.length; index += 1) {
+      if (lines[index].trim() !== "") rows += 1;
+    }
+    return Math.max(0, rows - 1); // header row
+  }
+
+  async function inspectBulkFile() {
+    if (!bulkInput) return;
+    resetBulkOutput();
+    if (bulkFileInfo) bulkFileInfo.hidden = true;
+
+    var file = bulkInput.files && bulkInput.files[0];
+    if (!file) return;
+
+    if (!/\.csv$/i.test(file.name)) {
+      showBulkError("Upload a CSV file (.csv) with a 'url' column.");
+      return;
+    }
+
+    if (file.size > bulkMaxBytes) {
+      showBulkError(
+        "File is larger than " +
+          bulkMaxMb +
+          " MB (" +
+          formatBytes(file.size) +
+          "). Split it into smaller batches."
+      );
+      return;
+    }
+
+    var detail = file.name + " · " + formatBytes(file.size);
+    var estimate = null;
+    try {
+      var text = await file.text();
+      estimate = estimateCsvRows(text);
+    } catch (error) {
+      estimate = null;
+    }
+
+    if (estimate !== null) {
+      detail += " · ~" + estimate.toLocaleString() + " rows";
+    }
+
+    if (bulkFileInfo) {
+      bulkFileInfo.textContent = detail;
+      bulkFileInfo.hidden = false;
+    }
+
+    if (estimate !== null && estimate > bulkMaxRows) {
+      showBulkError(
+        "This file has about " +
+          estimate.toLocaleString() +
+          " rows, over the " +
+          bulkMaxRows.toLocaleString() +
+          "-row limit. Split it into smaller batches."
+      );
+    }
+  }
+
+  function splitCsvLine(line) {
+    var fields = [];
+    var current = "";
+    var quoted = false;
+
+    for (var index = 0; index < line.length; index += 1) {
+      var character = line[index];
+      if (quoted) {
+        if (character === '"') {
+          if (line[index + 1] === '"') {
+            current += '"';
+            index += 1;
+          } else {
+            quoted = false;
+          }
+        } else {
+          current += character;
+        }
+      } else if (character === '"') {
+        quoted = true;
+      } else if (character === ",") {
+        fields.push(current);
+        current = "";
+      } else {
+        current += character;
+      }
+    }
+
+    fields.push(current);
+    return fields;
+  }
+
+  function summarizeBulkCsv(text) {
+    var lines = text
+      .replace(/^\uFEFF/, "")
+      .split(/\r\n|\n|\r/)
+      .filter(function (line) {
+        return line.trim() !== "";
+      });
+
+    var counts = {
+      Safe: 0,
+      Caution: 0,
+      Suspicious: 0,
+      "Likely Phishing": 0,
+      Error: 0
+    };
+    var total = 0;
+
+    for (var index = 1; index < lines.length; index += 1) {
+      var fields = splitCsvLine(lines[index]);
+      var label = (fields[1] || "").trim();
+      total += 1;
+      counts[label] = (counts[label] || 0) + 1;
+    }
+
+    return { total: total, counts: counts };
+  }
+
+  function renderBulkSummary(stats) {
+    if (!bulkSummaryGrid) return;
+
+    var order = [
+      ["Safe", "safe"],
+      ["Caution", "caution"],
+      ["Suspicious", "suspicious"],
+      ["Likely Phishing", "likely-phishing"],
+      ["Error", "error"]
+    ];
+
+    bulkSummaryGrid.innerHTML = order
+      .filter(function (entry) {
+        return entry[0] !== "Error" || stats.counts.Error > 0;
+      })
+      .map(function (entry) {
+        return (
+          '<span class="summary-chip summary-' + entry[1] + '">' +
+          '<span class="dot" aria-hidden="true"></span>' +
+          "<span>" + escapeHtml(entry[0]) + "</span>" +
+          "<strong>" + stats.counts[entry[0]].toLocaleString() + "</strong>" +
+          "</span>"
+        );
+      })
+      .join("");
+
+    if (bulkSummaryTotal) {
+      bulkSummaryTotal.textContent =
+        stats.total.toLocaleString() + " rows processed";
+    }
+  }
+
+  function handleBulkSuccess(text, xhr) {
+    var stats = summarizeBulkCsv(text);
+    renderBulkSummary(stats);
+
+    var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    if (bulkDownloadUrl) URL.revokeObjectURL(bulkDownloadUrl);
+    bulkDownloadUrl = URL.createObjectURL(blob);
+
+    if (bulkDownload) {
+      var filename = "phish-lite-results.csv";
+      var disposition = xhr.getResponseHeader("Content-Disposition") || "";
+      var match = /filename="?([^";]+)"?/i.exec(disposition);
+      if (match) filename = match[1];
+
+      bulkDownload.href = bulkDownloadUrl;
+      bulkDownload.setAttribute("download", filename);
+      bulkDownload.textContent =
+        "Download results (" + formatBytes(blob.size) + ")";
+    }
+
+    if (bulkSummary) bulkSummary.hidden = false;
+    if (bulkProgress) bulkProgress.hidden = true;
+    bulkIsUploading = false;
+    setBulkLoading(false);
+    clearBulkError();
+    setBulkStatus("");
+  }
+
+  function uploadBulkFile(file) {
+    var payload = new FormData(bulkForm);
+    setBulkLoading(true);
+    setBulkProgress(0);
+    if (bulkProgress) {
+      bulkProgress.hidden = false;
+      bulkProgress.classList.add("is-processing");
+    }
+    setBulkStatus(
+      "Uploading " + file.name + " (" + formatBytes(file.size) + ")…"
+    );
+
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", bulkForm.action, true);
+    xhr.setRequestHeader("X-Requested-With", "fetch");
+    xhr.setRequestHeader("Accept", "application/json, text/csv");
+    xhr.timeout = 150000;
+
+    xhr.upload.addEventListener("progress", function (event) {
+      if (!event.lengthComputable) return;
+      var percent = (event.loaded / event.total) * 100;
+      setBulkProgress(percent);
+      setBulkStatus("Uploading… " + Math.round(percent) + "%");
+    });
+
+    xhr.upload.addEventListener("load", function () {
+      setBulkProgress(100);
+      setBulkStatus("Processing rows — large files can take a few seconds…");
+    });
+
+    xhr.addEventListener("load", function () {
+      if (bulkProgress) bulkProgress.classList.remove("is-processing");
+
+      var contentType = (
+        xhr.getResponseHeader("Content-Type") || ""
+      ).toLowerCase();
+
+      if (xhr.status === 200 && contentType.indexOf("text/csv") === 0) {
+        handleBulkSuccess(xhr.responseText, xhr);
+        return;
+      }
+
+      var message = "We could not process that file. Check it and try again.";
+      try {
+        var data = JSON.parse(xhr.responseText);
+        if (data && data.error) message = data.error;
+      } catch (error) {
+        if (xhr.status === 413) {
+          message =
+            "File is larger than " +
+            bulkMaxMb +
+            " MB. Split it into smaller batches.";
+        }
+      }
+
+      setBulkLoading(false);
+      showBulkError(message);
+    });
+
+    xhr.addEventListener("error", function () {
+      setBulkLoading(false);
+      showBulkError("Network error — check your connection and try again.");
+    });
+
+    xhr.addEventListener("timeout", function () {
+      setBulkLoading(false);
+      showBulkError(
+        "That upload took too long. Try a smaller file or fewer rows."
+      );
+    });
+
+    xhr.send(payload);
+  }
+
+  if (bulkForm && bulkInput) {
+    bulkInput.addEventListener("change", inspectBulkFile);
+
+    bulkForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (bulkIsUploading) return;
+
+      var file = bulkInput.files && bulkInput.files[0];
+      if (!file) {
+        showBulkError("Choose a CSV file to upload.");
+        return;
+      }
+      if (!/\.csv$/i.test(file.name)) {
+        showBulkError("Upload a CSV file (.csv) with a 'url' column.");
+        return;
+      }
+      if (file.size > bulkMaxBytes) {
+        showBulkError(
+          "File is larger than " +
+            bulkMaxMb +
+            " MB (" +
+            formatBytes(file.size) +
+            "). Split it into smaller batches."
+        );
+        return;
+      }
+
+      clearBulkError();
+      if (bulkSummary) bulkSummary.hidden = true;
+      uploadBulkFile(file);
+    });
+  }
+
   /* ---------------- Boot ---------------- */
 
   var initialResult = document.getElementById("initial-result");

@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT
+    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT --timeout 120 --workers 2 --threads 4
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
@@ -13,3 +13,9 @@ services:
         generateValue: true
       - key: RATELIMIT_ENABLED
         value: "1"
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: MAX_BULK_ROWS
+        value: "20000"
+      - key: BULK_SYNC_SECONDS
+        value: "60"

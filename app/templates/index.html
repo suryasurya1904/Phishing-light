@@ -93,19 +93,59 @@
   </div>
 </section>
 
-<section class="bulk-card" aria-labelledby="bulk-title">
-  <div class="bulk-copy">
-    <h2 id="bulk-title">Bulk check with CSV</h2>
-    <p>Upload a UTF-8 CSV with a <code>url</code> column — up to 500 links, 1 MB. You'll get a results file with every verdict, score, and reason.</p>
+<section
+  class="bulk-card"
+  id="bulk"
+  aria-labelledby="bulk-title"
+  data-max-upload-mb="{{ bulk_limits.max_upload_mb }}"
+  data-max-upload-bytes="{{ bulk_limits.max_upload_mb * 1024 * 1024 }}"
+  data-max-rows="{{ bulk_limits.max_rows }}"
+>
+  <div class="bulk-head">
+    <div class="bulk-copy">
+      <h2 id="bulk-title">Bulk check with CSV</h2>
+      <p>Upload a UTF-8 CSV with a <code>url</code> column — up to
+        <strong>{{ "{:,}".format(bulk_limits.max_rows) }} URLs</strong> and
+        <strong>{{ bulk_limits.max_upload_mb }} MB</strong> per file. You get one result row per input URL.</p>
+      <p class="bulk-note">Processed as a stream and deleted right after download. URLs are never fetched.
+        <a class="text-link" href="{{ url_for('main.bulk_sample') }}">Download a sample CSV</a></p>
+    </div>
+    <form class="bulk-form" id="bulk-form" method="post" action="{{ url_for('main.bulk_check') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="sr-only" for="bulk-file">CSV file with a url column</label>
+      <input class="file-input" id="bulk-file" type="file" name="file" accept=".csv,text/csv" required aria-describedby="bulk-file-info">
+      <button class="btn btn-ghost" id="bulk-submit" type="submit">
+        <span class="spinner" id="bulk-spinner" hidden aria-hidden="true"></span>
+        <span id="bulk-submit-label">Upload &amp; download results</span>
+      </button>
+    </form>
   </div>
-  <form class="bulk-form" method="post" action="{{ url_for('main.bulk_check') }}" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="sr-only" for="bulk-file">CSV file with a url column</label>
-    <input class="file-input" id="bulk-file" type="file" name="file" accept=".csv,text/csv" required>
-    <button class="btn btn-ghost" type="submit">Upload &amp; download results</button>
-  </form>
+
+  <p class="bulk-file-info" id="bulk-file-info" hidden aria-live="polite"></p>
+
+  <div class="bulk-progress" id="bulk-progress" hidden>
+    <div class="progress-track" id="bulk-progressbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Bulk upload progress">
+      <span class="progress-fill" id="bulk-progress-fill"></span>
+    </div>
+    <p class="bulk-status" id="bulk-status" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="form-error bulk-error" id="bulk-error" role="alert" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5"></path><path d="M12 16.5h.01"></path></svg>
+    <span id="bulk-error-text"></span>
+  </div>
+
+  <div class="bulk-summary" id="bulk-summary" hidden aria-live="polite">
+    <div class="bulk-summary-head">
+      <h3>Results ready</h3>
+      <p class="bulk-summary-total" id="bulk-summary-total"></p>
+    </div>
+    <div class="bulk-summary-grid" id="bulk-summary-grid"></div>
+    <a class="btn btn-primary" id="bulk-download" href="#" download>Download results CSV</a>
+  </div>
+
   {% if bulk_error %}
-    <div class="form-error" role="alert">
+    <div class="form-error" role="alert" id="bulk-server-error">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5"></path><path d="M12 16.5h.01"></path></svg>
       <span>{{ bulk_error }}</span>
     </div>

@@ -1078,20 +1078,23 @@ main.container {
 /* ---------- Bulk CSV ---------- */
 
 .bulk-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
   margin-top: 18px;
-  padding: 20px 22px;
+  padding: 22px 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
 }
 
+.bulk-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
 .bulk-copy {
-  max-width: 560px;
+  max-width: 620px;
 }
 
 .bulk-copy h2 {
@@ -1104,11 +1107,31 @@ main.container {
   font-size: 0.86rem;
 }
 
+.bulk-copy strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.bulk-note {
+  margin-top: 8px;
+  font-size: 0.79rem !important;
+}
+
+.bulk-note .text-link {
+  font-size: inherit;
+}
+
 .bulk-form {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  align-self: center;
+}
+
+.bulk-form .spinner {
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
 }
 
 .file-input {
@@ -1135,9 +1158,162 @@ main.container {
   cursor: pointer;
 }
 
-.bulk-card .form-error {
-  flex-basis: 100%;
-  margin-top: 2px;
+.bulk-file-info {
+  margin-top: 14px;
+  padding: 9px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.bulk-file-info[hidden],
+.bulk-progress[hidden],
+.bulk-summary[hidden] {
+  display: none;
+}
+
+.bulk-progress {
+  margin-top: 14px;
+}
+
+.progress-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), var(--accent));
+  transition: width 140ms linear;
+}
+
+.bulk-progress.is-processing .progress-fill {
+  animation: progress-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes progress-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.bulk-status {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.bulk-error {
+  margin-top: 14px;
+}
+
+.bulk-summary {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border);
+}
+
+.bulk-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bulk-summary-head h3 {
+  font-size: 1rem;
+}
+
+.bulk-summary-total {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.bulk-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+
+.summary-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.summary-chip .dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.summary-chip strong {
+  margin-left: auto;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-safe {
+  border-color: color-mix(in srgb, var(--safe) 40%, var(--border));
+  background: var(--safe-soft);
+  color: var(--safe-text);
+}
+
+.summary-caution {
+  border-color: color-mix(in srgb, var(--caution) 45%, var(--border));
+  background: var(--caution-soft);
+  color: var(--caution-text);
+}
+
+.summary-suspicious {
+  border-color: color-mix(in srgb, var(--suspicious) 40%, var(--border));
+  background: var(--suspicious-soft);
+  color: var(--suspicious-text);
+}
+
+.summary-likely-phishing {
+  border-color: color-mix(in srgb, var(--phishing) 40%, var(--border));
+  background: var(--phishing-soft);
+  color: var(--phishing-text);
+}
+
+.summary-error {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .bulk-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bulk-form {
+    width: 100%;
+  }
+
+  .file-input {
+    max-width: none;
+    flex: 1 1 220px;
+  }
 }
 
 /* ---------- Home: tips / privacy ---------- */

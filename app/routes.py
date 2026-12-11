@@ -6,6 +6,8 @@ import csv
 import io
 import json
 import os
+import tempfile
+import time
 from datetime import datetime, timezone
 
 from flask import (
@@ -17,7 +19,7 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_file,
+    stream_with_context,
     url_for,
 )
 from flask_wtf import FlaskForm
@@ -30,7 +32,16 @@ from .detector import analyze_url, normalize_url, validate_url
 main_bp = Blueprint("main", __name__)
 api_bp = Blueprint("api", __name__)
 
-MAX_BULK_URLS = 500
+BULK_RESULT_COLUMNS = ["url", "label", "score", "reasons", "status"]
+BULK_TEMP_PREFIX = "phish-light-bulk-"
+BULK_TEMP_MAX_AGE = 15 * 60  # seconds; mirrors the PRD's 15-minute cleanup window
+ALLOWED_CSV_MIMETYPES = {
+    "text/csv",
+    "application/csv",
+    "application/vnd.ms-excel",
+    "text/plain",
+    "application/octet-stream",
+}
 
 COMPAT_LABELS = {
     "safe": "Safe",
@@ -131,104 +142,254 @@ def report():
     return render_template("report.html", form=form)
 
 
-def _render_bulk_error(message: str):
-    return render_template(
-        "index.html",
-        result=None,
-        error=None,
-        url_value="",
-        bulk_error=message,
+def _bulk_wants_json() -> bool:
+    if request.path.startswith("/api/"):
+        return True
+    if request.headers.get("X-Requested-With") == "fetch":
+        return True
+    best = request.accept_mimetypes.best
+    return (
+        best == "application/json"
+        and request.accept_mimetypes[best]
+        >= request.accept_mimetypes["text/html"]
     )
+
+
+def _bulk_error(message: str, status: int = 200):
+    if _bulk_wants_json():
+        return jsonify(ok=False, error=message), status
+    return (
+        render_template(
+            "index.html",
+            result=None,
+            error=None,
+            url_value="",
+            bulk_error=message,
+        ),
+        status,
+    )
+
+
+def _is_blank_row(row: list[str]) -> bool:
+    return not any((cell or "").strip() for cell in row)
+
+
+def _safe_cell(value):
+    """Neutralize spreadsheet formula injection in exported cells."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+def _score_bulk_url(raw_url: str, max_url_len: int) -> dict[str, str]:
+    if len(raw_url) > max_url_len:
+        return {
+            "label": "Error",
+            "score": "",
+            "reasons": f"URL exceeds the {max_url_len:,}-character limit.",
+            "status": "invalid",
+        }
+
+    analysis = analyze_url(raw_url)
+    if analysis.get("ok"):
+        return {
+            "label": analysis["verdict_label"],
+            "score": str(analysis["score_percent"]),
+            "reasons": "; ".join(flag["detail"] for flag in analysis["flags"]),
+            "status": "ok",
+        }
+
+    return {
+        "label": "Error",
+        "score": "",
+        "reasons": analysis.get("error", "Invalid URL."),
+        "status": "invalid",
+    }
+
+
+def _discard_bulk_temp(path: str) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def _cleanup_stale_bulk_temp() -> None:
+    """Best-effort removal of uploads left behind by crashed workers."""
+    directory = tempfile.gettempdir()
+    cutoff = time.time() - BULK_TEMP_MAX_AGE
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if not name.startswith(BULK_TEMP_PREFIX) or not name.endswith(".csv"):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            if os.path.getmtime(path) < cutoff:
+                os.unlink(path)
+        except OSError:
+            continue
+
+
+@main_bp.get("/bulk-sample.csv")
+def bulk_sample():
+    body = (
+        "\ufeffurl\n"
+        "https://www.google.com\n"
+        "https://example.org/login\n"
+        "http://bit.ly/3xYz\n"
+        "http://secure-login.paypal-verify.xyz/account\n"
+        "http://192.168.0.1/login\n"
+    )
+    response = Response(body, mimetype="text/csv")
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="phish-light-sample.csv"'
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @main_bp.post("/bulk-check")
+@limiter.limit("5 per minute")
 def bulk_check():
+    config = current_app.config
+    max_rows = int(config["MAX_BULK_ROWS"])
+    max_url_len = int(config["MAX_URL_LENGTH"])
+    upload_mb = int(config["MAX_UPLOAD_MB"])
+
+    _cleanup_stale_bulk_temp()
+
     upload = request.files.get("file")
     if not upload or not upload.filename:
-        return _render_bulk_error("Choose a CSV file to upload.")
+        return _bulk_error("Choose a CSV file to upload.")
+
+    filename = os.path.basename(upload.filename.strip())
+    lowered = filename.lower()
+    has_extension = "." in lowered
+    if has_extension and not lowered.endswith(".csv"):
+        return _bulk_error("Upload a CSV file (.csv) with a 'url' column.")
+    if upload.mimetype and upload.mimetype not in ALLOWED_CSV_MIMETYPES:
+        return _bulk_error("Upload a CSV file (.csv) with a 'url' column.")
 
     try:
-        contents = upload.read().decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return _render_bulk_error("The CSV file must use UTF-8 encoding.")
-
-    try:
-        reader = csv.DictReader(io.StringIO(contents, newline=""), strict=True)
-        if not reader.fieldnames or not any(
-            name and name.strip().lower() == "url" for name in reader.fieldnames
-        ):
-            return _render_bulk_error("CSV must include a column named 'url'.")
-
-        url_column = next(
-            name for name in reader.fieldnames if name and name.strip().lower() == "url"
+        handle_fd, temp_path = tempfile.mkstemp(
+            prefix=BULK_TEMP_PREFIX, suffix=".csv"
         )
-        results = []
-        for row in reader:
-            if not any(
-                value and value.strip()
-                for value in row.values()
-                if isinstance(value, str)
-            ):
-                continue
-            if len(results) >= MAX_BULK_URLS:
-                return _render_bulk_error(
-                    f"CSV can contain at most {MAX_BULK_URLS} URLs."
+        os.close(handle_fd)
+        upload.save(temp_path)
+    except OSError:
+        current_app.logger.exception("Could not spool bulk upload")
+        return _bulk_error(
+            f"Could not process that upload. Try a file smaller than {upload_mb} MB."
+        )
+
+    keep_temp = False
+    try:
+        with open(temp_path, "rb") as handle:
+            stream = io.TextIOWrapper(handle, encoding="utf-8-sig", newline="")
+            reader = csv.reader(stream, strict=True)
+
+            try:
+                header = next(reader)
+            except StopIteration:
+                return _bulk_error(
+                    "The CSV file is empty. Add a header row with a 'url' column."
                 )
 
-            raw_url = row.get(url_column) or ""
-            analysis = analyze_url(raw_url)
-            if analysis.get("ok"):
-                label = analysis["verdict_label"]
-                score = analysis["score_percent"]
-                reasons = "; ".join(flag["detail"] for flag in analysis["flags"])
-                normalized = analysis["url"]
-            else:
-                label = "Error"
-                score = ""
-                reasons = analysis.get("error", "Invalid URL.")
-                normalized = normalize_url(raw_url)
-
-            results.append(
-                {
-                    "url": raw_url.strip(),
-                    "normalized_url": normalized,
-                    "label": label,
-                    "score": score,
-                    "reasons": reasons,
-                }
+            url_index = next(
+                (
+                    index
+                    for index, name in enumerate(header)
+                    if name and name.strip().lower() == "url"
+                ),
+                None,
             )
+            if url_index is None:
+                return _bulk_error("CSV must include a column named 'url'.")
+
+            data_rows = 0
+            for row in reader:
+                if _is_blank_row(row):
+                    continue
+                data_rows += 1
+                if data_rows > max_rows:
+                    return _bulk_error(
+                        f"CSV has more than {max_rows:,} URLs "
+                        f"(found at least {data_rows:,}). "
+                        "Split the file into smaller batches and try again."
+                    )
+        keep_temp = True
+    except UnicodeDecodeError:
+        return _bulk_error("The CSV file must use UTF-8 encoding.")
     except csv.Error:
-        return _render_bulk_error("The CSV file could not be parsed.")
-
-    if not results:
-        return _render_bulk_error("CSV must contain at least one URL.")
-
-    output = io.StringIO(newline="")
-    writer = csv.writer(output)
-    writer.writerow(["URL", "Normalized URL", "Verdict", "Score", "Reasons"])
-    for result in results:
-        row = [
-            result["url"],
-            result["normalized_url"],
-            result["label"],
-            result["score"],
-            result["reasons"],
-        ]
-        writer.writerow(
-            [
-                "'" + value
-                if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@"))
-                else value
-                for value in row
-            ]
+        return _bulk_error(
+            "The CSV file could not be parsed. Check for malformed quotes and try again."
         )
+    finally:
+        # Early returns leave the spooled file behind; the streaming response
+        # takes ownership of it only on the success path.
+        if not keep_temp:
+            _discard_bulk_temp(temp_path)
 
-    return send_file(
-        io.BytesIO(output.getvalue().encode("utf-8-sig")),
-        mimetype="text/csv; charset=utf-8",
-        as_attachment=True,
-        download_name="phish-lite-results.csv",
+    if data_rows == 0:
+        _discard_bulk_temp(temp_path)
+        return _bulk_error("CSV must contain at least one URL.")
+
+    def generate():
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, lineterminator="\r\n")
+        cache: dict[str, dict[str, str]] = {}
+        try:
+            with open(temp_path, "rb") as handle:
+                stream = io.TextIOWrapper(handle, encoding="utf-8-sig", newline="")
+                reader = csv.reader(stream, strict=True)
+                next(reader, None)  # validated header
+
+                yield "\ufeff"
+                buffer.seek(0)
+                buffer.truncate(0)
+                writer.writerow(BULK_RESULT_COLUMNS)
+                yield buffer.getvalue()
+
+                for row in reader:
+                    if _is_blank_row(row):
+                        continue
+
+                    raw_url = (
+                        row[url_index] if url_index < len(row) else ""
+                    ).strip()
+                    scored = cache.get(raw_url)
+                    if scored is None:
+                        scored = _score_bulk_url(raw_url, max_url_len)
+                        cache[raw_url] = scored
+
+                    buffer.seek(0)
+                    buffer.truncate(0)
+                    writer.writerow(
+                        [
+                            _safe_cell(raw_url),
+                            _safe_cell(scored["label"]),
+                            _safe_cell(scored["score"]),
+                            _safe_cell(scored["reasons"]),
+                            _safe_cell(scored["status"]),
+                        ]
+                    )
+                    yield buffer.getvalue()
+        finally:
+            _discard_bulk_temp(temp_path)
+
+    response = Response(
+        stream_with_context(generate()), mimetype="text/csv"
     )
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="phish-lite-results.csv"'
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Bulk-Rows"] = str(data_rows)
+    return response
 
 
 def _read_scan_payload() -> tuple[str | None, tuple | None]:

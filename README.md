@@ -12,7 +12,7 @@ The app performs **text-only analysis**. It never opens, fetches, or screenshots
 - **Light / dark theme** that remembers your choice
 - **How it works**, **About**, and **Report a URL** pages
 - **Copy / share** a summary of any result
-- **Bulk CSV checking** — upload up to 500 URLs and download a results file
+- **Bulk CSV checking** — streamed uploads of up to 20,000 URLs / 10 MB with a summary and downloadable results
 - **Private by design** — no database, no accounts, no URL fetching
 - **Security** — Flask-WTF CSRF, Flask-Limiter rate limiting, 2,048-character URL cap
 - **Tests** — pytest coverage for the detector and routes
@@ -168,7 +168,7 @@ Total is capped at 100 and mapped to:
 
 ## Bulk CSV
 
-Use **Bulk check with CSV** on the home page (or `POST /bulk-check` with a `file` field):
+Use **Bulk check with CSV** on the home page (or `POST /bulk-check` with a `file` field). A sample template is available at `/bulk-sample.csv`.
 
 ```csv
 url
@@ -177,10 +177,38 @@ http://bit.ly/3xYz
 not a url
 ```
 
-- UTF-8 CSV with a header column named `url`
-- Up to **500** rows, **1 MB** upload
-- Downloads `phish-lite-results.csv` with URL, normalized URL, verdict, score, and reasons
-- Invalid rows are included with an `Error` verdict and explanation
+- UTF-8 CSV (BOM optional) with a header column named `url` — case-insensitive
+- Defaults: **20,000 rows**, **10 MB**, **2,048-char URL cap**, **5 uploads per minute per IP**
+- The upload is parsed and scored as a stream; the response is a streamed `text/csv` attachment
+- Blank rows are skipped and identical URLs are scored once, then mapped back to every input row
+- Downloads `phish-lite-results.csv` with `url,label,score,reasons,status`
+- Invalid rows stay in the file with `label=Error` and an explanation in `status=invalid`
+- Cells beginning with `=`, `+`, `-`, or `@` are prefixed with `'` to stop spreadsheet formula injection
+- Temporary upload spools are deleted when the download stream finishes (or within 15 minutes if a worker crashes)
+- The browser pre-checks file size/extension, shows name/size/row estimate, upload progress, and a verdict summary after processing
+
+| Setting | Default | Environment variable |
+|---|---:|---|
+| Max upload size | 10 MB | `MAX_UPLOAD_MB` |
+| Max rows per file | 20,000 | `MAX_BULK_ROWS` |
+| Max URL length | 2,048 chars | `MAX_URL_LEN` |
+| Sync processing budget | 60 s | `BULK_SYNC_SECONDS` |
+
+> Limits are proposals meant to be tuned after load testing. Processing 20,000 text-only URLs takes a few seconds, so this build handles the default limits synchronously; a background job queue is only needed if much larger limits are configured.
+
+## Configuration
+
+All settings have safe defaults and can be overridden with environment variables:
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `SECRET_KEY` | dev value | Session/CSRF signing; set this in production |
+| `MAX_UPLOAD_MB` | `10` | Bulk CSV upload cap, also drives Flask's `MAX_CONTENT_LENGTH` |
+| `MAX_BULK_ROWS` | `20000` | Maximum non-blank rows per bulk file |
+| `MAX_URL_LEN` | `2048` | Bulk row URL length cap |
+| `BULK_SYNC_SECONDS` | `60` | Documented sync processing budget |
+| `RATELIMIT_ENABLED` | `1` | Set to `0`/`false` to disable rate limits |
+| `REPORT_STORE` | `instance/reports.jsonl` | Where consented reports are appended |
 
 ## Tests
 
@@ -188,7 +216,7 @@ not a url
 python -m pytest -q
 ```
 
-The suite covers normalization and validation, every major rule, verdict thresholds, the scan API, the compatibility endpoint, the report form, and bulk CSV handling.
+The suite covers normalization and validation, every major rule, verdict thresholds, the scan API, the compatibility endpoint, the report form, and bulk CSV handling (streaming output, BOM, blank rows, duplicates, row and size limits, formula injection, and the sample template).
 
 ## Security & privacy
 
@@ -208,9 +236,9 @@ This repo includes `render.yaml`, `Procfile`, and `runtime.txt`.
 3. Settings:
    - **Runtime:** Python
    - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `gunicorn run:app --bind 0.0.0.0:$PORT`
+   - **Start Command:** `gunicorn run:app --bind 0.0.0.0:$PORT --timeout 120 --workers 2 --threads 4`
    - **Health Check Path:** `/api/health`
-4. Set `SECRET_KEY` (the blueprint generates one automatically) and deploy.
+4. Set `SECRET_KEY` (the blueprint generates one automatically) and deploy. Tune `MAX_UPLOAD_MB` / `MAX_BULK_ROWS` only after checking memory on your instance.
 
 > Upgrading an existing v1 service? The old start command `gunicorn app:app --bind 0.0.0.0:$PORT` still works — the package exposes a WSGI `app`, and `/api/check`, `/healthz`, and `/bulk-check` remain available. Updating to `gunicorn run:app` is recommended.
 

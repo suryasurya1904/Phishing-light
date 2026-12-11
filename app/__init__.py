@@ -17,13 +17,23 @@ limiter = Limiter(
 )
 
 
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    """Read a positive integer from the environment, falling back safely."""
+    try:
+        return max(minimum, int(os.environ.get(name, default)))
+    except (TypeError, ValueError):
+        return default
+
+
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=True)
 
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-change-me"),
-        MAX_CONTENT_LENGTH=1024 * 1024,
-        MAX_URL_LENGTH=2048,
+        MAX_URL_LENGTH=_env_int("MAX_URL_LEN", 2048),
+        MAX_UPLOAD_MB=_env_int("MAX_UPLOAD_MB", 10),
+        MAX_BULK_ROWS=_env_int("MAX_BULK_ROWS", 20000),
+        BULK_SYNC_SECONDS=_env_int("BULK_SYNC_SECONDS", 60),
         REPORT_STORE=os.path.join(app.instance_path, "reports.jsonl"),
         RATELIMIT_ENABLED=os.environ.get("RATELIMIT_ENABLED", "1").lower()
         not in {"0", "false", "no"},
@@ -31,6 +41,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     )
     if test_config:
         app.config.update(test_config)
+    # Flask only enforces bytes, so derive it from the megabyte setting unless a
+    # test explicitly overrides the byte limit.
+    if not (test_config and "MAX_CONTENT_LENGTH" in test_config):
+        app.config["MAX_CONTENT_LENGTH"] = int(app.config["MAX_UPLOAD_MB"]) * 1024 * 1024
 
     os.makedirs(app.instance_path, exist_ok=True)
 
@@ -54,14 +68,52 @@ def create_app(test_config: dict | None = None) -> Flask:
         return None
 
     def _wants_json() -> bool:
-        return request.path.startswith("/api/")
+        if request.path.startswith("/api/"):
+            return True
+        if request.headers.get("X-Requested-With") == "fetch":
+            return True
+        best = request.accept_mimetypes.best
+        return (
+            best == "application/json"
+            and request.accept_mimetypes[best]
+            >= request.accept_mimetypes["text/html"]
+        )
+
+    @app.context_processor
+    def inject_bulk_limits():
+        return {
+            "bulk_limits": {
+                "max_upload_mb": int(app.config["MAX_UPLOAD_MB"]),
+                "max_rows": int(app.config["MAX_BULK_ROWS"]),
+                "max_url_len": int(app.config["MAX_URL_LENGTH"]),
+                "sync_seconds": int(app.config["BULK_SYNC_SECONDS"]),
+            }
+        }
 
     @app.errorhandler(413)
     def handle_413(error):
-        message = "That request is too large. URLs must be under 2,048 characters."
+        limit_mb = int(app.config["MAX_UPLOAD_MB"])
+        if request.endpoint == "main.bulk_check":
+            message = (
+                f"File is larger than {limit_mb} MB. "
+                "Choose a smaller CSV or split it into batches and try again."
+            )
+        else:
+            message = f"That request is larger than the {limit_mb} MB limit."
         if _wants_json():
-            return jsonify(ok=False, error=message), 413
-        return render_template("error.html", code=413, title="Request too large", message=message), 413
+            return (
+                jsonify(ok=False, error=message, max_upload_mb=limit_mb),
+                413,
+            )
+        return (
+            render_template(
+                "error.html",
+                code=413,
+                title="File too large",
+                message=message,
+            ),
+            413,
+        )
 
     @app.errorhandler(404)
     def handle_404(error):
