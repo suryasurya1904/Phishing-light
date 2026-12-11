@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Phishing Light — URL Phishing Detector{% endblock %}</title>
+  <meta name="description" content="{% block description %}Paste a URL and get a fast, explainable phishing risk verdict. Rule-based, private, and free.{% endblock %}">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var stored = localStorage.getItem("phishlight-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      } catch (error) { /* default to light */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="nav container" aria-label="Primary navigation">
+      <a class="brand" href="{{ url_for('main.index') }}">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5.2c0 4.3-2.9 7.4-7 8.8-4.1-1.4-7-4.5-7-8.8V6l7-3z"></path>
+            <path d="M9 12.2l2.1 2.1L15.2 10"></path>
+          </svg>
+        </span>
+        <span class="brand-text">Phishing<strong>Light</strong></span>
+      </a>
+
+      <button
+        class="nav-toggle"
+        id="nav-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="nav-menu"
+        aria-label="Open navigation menu"
+      >
+        <span></span><span></span><span></span>
+      </button>
+
+      <div class="nav-menu" id="nav-menu">
+        <a class="nav-link{% if request.endpoint == 'main.index' %} is-active{% endif %}" href="{{ url_for('main.index') }}">Scanner</a>
+        <a class="nav-link{% if request.endpoint == 'main.history' %} is-active{% endif %}" href="{{ url_for('main.history') }}">History</a>
+        <a class="nav-link{% if request.endpoint == 'main.how_it_works' %} is-active{% endif %}" href="{{ url_for('main.how_it_works') }}">How it works</a>
+        <a class="nav-link{% if request.endpoint == 'main.about' %} is-active{% endif %}" href="{{ url_for('main.about') }}">About</a>
+
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Toggle colour theme">
+          <span class="theme-icon theme-icon-sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"></path>
+            </svg>
+          </span>
+          <span class="theme-icon theme-icon-moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2z"></path>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main" class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}" role="status">
+              <span class="flash-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="m8.5 12.2 2.3 2.3 4.7-5"></path>
+                </svg>
+              </span>
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-text">Phishing<strong>Light</strong></span>
+        <p>Explainable, rule-based link checks for everyone.</p>
+      </div>
+      <div class="footer-links" aria-label="Footer links">
+        <a href="{{ url_for('main.how_it_works') }}">How it works</a>
+        <a href="{{ url_for('main.about') }}">About</a>
+        <a href="{{ url_for('main.report') }}">Report a URL</a>
+      </div>
+      <div class="footer-legal">
+        <p><strong>Disclaimer:</strong> rule-based checks can miss phishing or flag legitimate sites. Always verify before entering sensitive information.</p>
+        <p><strong>Privacy:</strong> scanned URLs are not stored on the server. Scan history stays in your browser's local storage. Reports are stored only with your consent.</p>
+        <p class="footer-copy">&copy; 2026 Phishing Light · Educational prototype</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

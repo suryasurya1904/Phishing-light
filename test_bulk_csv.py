@@ -2,12 +2,20 @@ import csv
 import io
 import unittest
 
-from app import app
+from app import create_app
 
 
 class BulkCsvTests(unittest.TestCase):
     def setUp(self):
-        self.client = app.test_client()
+        self.app = create_app(
+            {
+                "TESTING": True,
+                "WTF_CSRF_ENABLED": False,
+                "RATELIMIT_ENABLED": False,
+                "SECRET_KEY": "test-secret",
+            }
+        )
+        self.client = self.app.test_client()
 
     def upload(self, contents):
         return self.client.post(

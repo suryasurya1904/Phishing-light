@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Report a suspicious URL — Phishing Light{% endblock %}
+{% block description %}Report a URL you believe is phishing so the detection rules can be improved.{% endblock %}
+
+{% block content %}
+<section class="page-head narrow">
+  <p class="eyebrow">Help improve the rules</p>
+  <h1>Report a suspicious URL</h1>
+  <p class="page-lead">Spotted a phishing link or a false positive? Send it for review. Reports are stored on the server only when you give consent below.</p>
+</section>
+
+<div class="report-layout">
+  <form method="post" action="{{ url_for('main.report') }}" class="card report-form" novalidate>
+    {{ form.hidden_tag() }}
+
+    <div class="form-group{% if form.url.errors %} has-error{% endif %}">
+      {{ form.url.label(class_="form-label") }}
+      {{ form.url(class_="text-input", placeholder="https://suspicious-site.example/login", maxlength="2048", inputmode="url", autocomplete="off", spellcheck="false", aria_describedby="url-error") }}
+      {% if form.url.errors %}
+        <p class="field-error" id="url-error">{{ form.url.errors[0] }}</p>
+      {% else %}
+        <p class="field-help">Include the full link, as it appeared in the message or email.</p>
+      {% endif %}
+    </div>
+
+    <div class="form-group{% if form.reason.errors %} has-error{% endif %}">
+      {{ form.reason.label(class_="form-label") }}
+      {{ form.reason(class_="text-input textarea", rows="4", placeholder="For example: it imitates my bank and asks for an OTP.", maxlength="1000") }}
+      {% for error in form.reason.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="checkbox-row{% if form.consent.errors %} has-error{% endif %}">
+      {{ form.consent(class_="checkbox-input") }}
+      <div>
+        {{ form.consent.label(class_="checkbox-label") }}
+        {% for error in form.consent.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        <p class="field-help">Without consent the report is not submitted. No account or personal details are required.</p>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      {{ form.submit(class_="btn btn-primary") }}
+      <a class="btn btn-ghost" href="{{ url_for('main.index') }}">Cancel</a>
+    </div>
+  </form>
+
+  <aside class="card side-note" aria-label="Reporting notes">
+    <h2>Before you report</h2>
+    <ul class="advice-list">
+      <li><strong>Do not click the link</strong> to grab it; copy it from the message instead.</li>
+      <li>Never include passwords, OTPs, or card numbers in the reason field.</li>
+      <li>For an active fraud attempt, also report it to the impersonated organisation.</li>
+    </ul>
+    <p class="muted">Reports are reviewed by hand to tune the rule engine. This prototype does not provide real-time takedowns.</p>
+  </aside>
+</div>
+{% endblock %}

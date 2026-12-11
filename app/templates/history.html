@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Scan history — Phishing Light{% endblock %}
+{% block description %}Your recent Phishing Light scans, stored only in this browser.{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <p class="eyebrow">Your activity</p>
+  <h1>Scan history</h1>
+  <p class="page-lead">Every scan on this device is remembered here. History never leaves your browser — it is stored in <code>localStorage</code> and you can delete it at any time.</p>
+</section>
+
+<section class="stats-grid" id="history-stats" aria-label="Scan statistics">
+  <div class="stat-card skeleton-card"><span class="skeleton-line"></span><span class="skeleton-line short"></span></div>
+  <div class="stat-card skeleton-card"><span class="skeleton-line"></span><span class="skeleton-line short"></span></div>
+  <div class="stat-card skeleton-card"><span class="skeleton-line"></span><span class="skeleton-line short"></span></div>
+  <div class="stat-card skeleton-card"><span class="skeleton-line"></span><span class="skeleton-line short"></span></div>
+</section>
+
+<section class="card history-card" aria-labelledby="recent-title">
+  <div class="history-toolbar">
+    <h2 id="recent-title">Recent scans</h2>
+    <button type="button" class="btn btn-small btn-danger-ghost" id="clear-history" disabled>Clear all history</button>
+  </div>
+
+  <div class="history-list" id="history-list"></div>
+
+  <div class="empty-state" id="history-empty" hidden>
+    <span class="empty-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+    </span>
+    <h3>No scans yet</h3>
+    <p>Scan your first URL and it will appear here.</p>
+    <a class="btn btn-primary" href="{{ url_for('main.index') }}">Open the scanner</a>
+  </div>
+</section>
+
+<p class="page-footnote">Tip: “Re-run” sends the URL back to the scanner. It is not fetched — only the text is analysed again.</p>
+{% endblock %}

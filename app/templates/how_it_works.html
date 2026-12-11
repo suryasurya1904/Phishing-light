@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}How it works — Phishing Light{% endblock %}
+{% block description %}Every signal Phishing Light checks, how the score is calculated, and what the tool cannot detect.{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <p class="eyebrow">Under the hood</p>
+  <h1>How the check works</h1>
+  <p class="page-lead">Phishing Light uses a transparent, rule-based engine. Every point in the score comes from a signal you can read and understand — no black box, no model, no browsing history.</p>
+</section>
+
+<section class="card prose-card">
+  <div class="steps">
+    <div class="step">
+      <span class="step-number">1</span>
+      <h2>Normalise</h2>
+      <p>The URL is trimmed and, if it has no scheme, <code>http://</code> is added so it can be parsed.</p>
+    </div>
+    <div class="step">
+      <span class="step-number">2</span>
+      <h2>Check signals</h2>
+      <p>The host, path, and query are inspected for known phishing patterns. Each match adds points.</p>
+    </div>
+    <div class="step">
+      <span class="step-number">3</span>
+      <h2>Explain</h2>
+      <p>Points are capped at 100 and mapped to a verdict. Every triggered signal is shown with a plain-language reason.</p>
+    </div>
+  </div>
+</section>
+
+<section class="card prose-card" aria-labelledby="signals-title">
+  <h2 id="signals-title">Signals and weights</h2>
+  <p>These are the rules currently in <code>app/detector.py</code>. Weights are deliberately simple so they are easy to audit and tune.</p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th scope="col">Signal</th><th scope="col">What it means</th><th scope="col" class="num">Points</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>IP address host</td><td>The host is a raw IP (for example <code>192.168.0.1</code>) instead of a domain.</td><td class="num">+60</td></tr>
+        <tr><td>Brand impersonation</td><td>A known brand appears in the host but the domain is not the official one.</td><td class="num">+20</td></tr>
+        <tr><td>URL shortener</td><td>The link uses a service such as <code>bit.ly</code> that hides the destination.</td><td class="num">+20</td></tr>
+        <tr><td>'@' symbol</td><td>Everything before <code>@</code> can be ignored by browsers, hiding the real host.</td><td class="num">+15</td></tr>
+        <tr><td>Multiple hyphens</td><td>Two or more hyphens in the host, common in look-alike domains.</td><td class="num">+15</td></tr>
+        <tr><td>Risky TLD</td><td>Endings such as <code>.xyz</code>, <code>.top</code>, or <code>.tk</code> are over-represented in phishing.</td><td class="num">+15</td></tr>
+        <tr><td>Punycode</td><td><code>xn--</code> in the host can imitate non-Latin brand names.</td><td class="num">+15</td></tr>
+        <tr><td>No HTTPS</td><td>The connection would not be encrypted.</td><td class="num">+10</td></tr>
+        <tr><td>Long URL</td><td>Longer than 75 characters, which can bury the real destination.</td><td class="num">+10</td></tr>
+        <tr><td>Excess subdomains</td><td>Three or more subdomains before the registrable domain.</td><td class="num">+10</td></tr>
+        <tr><td>Keywords</td><td>Login or urgency terms such as <em>login, verify, secure, account, update, bank</em> — 5 each, capped at 20.</td><td class="num">+5–20</td></tr>
+        <tr><td>Trusted domain</td><td>A small allow-list (for example <code>google.com</code>, <code>github.com</code>) sets the score to zero.</td><td class="num">override</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card prose-card" aria-labelledby="verdicts-title">
+  <h2 id="verdicts-title">From score to verdict</h2>
+  <div class="verdict-scale">
+    <div class="scale-row"><span class="mini-badge mini-safe">Safe</span><span>0–14 points</span><span>No strong signals.</span></div>
+    <div class="scale-row"><span class="mini-badge mini-caution">Caution</span><span>15–39 points</span><span>Weak signals; verify independently.</span></div>
+    <div class="scale-row"><span class="mini-badge mini-suspicious">Suspicious</span><span>40–69 points</span><span>Several warning signs.</span></div>
+    <div class="scale-row"><span class="mini-badge mini-likely-phishing">Likely Phishing</span><span>70–100 points</span><span>Strong phishing patterns.</span></div>
+  </div>
+</section>
+
+<section class="card prose-card callout-card" aria-labelledby="limits-title">
+  <h2 id="limits-title">What this tool cannot do</h2>
+  <ul class="advice-list">
+    <li>It does not open, fetch, or screenshot the page, so it cannot see the final content.</li>
+    <li>It cannot inspect redirects, certificates, WHOIS records, or reputation databases.</li>
+    <li>Rule-based checks produce false positives (legitimate sites flagged) and false negatives (real phishing missed).</li>
+    <li>A “Safe” result is not a guarantee. Treat it as one useful signal among many.</li>
+  </ul>
+  <p class="muted">The URL text is analysed in memory and is not stored on the server. See the <a href="{{ url_for('main.about') }}">privacy note</a>.</p>
+</section>
+
+<div class="page-cta">
+  <a class="btn btn-primary" href="{{ url_for('main.index') }}">Scan a URL now</a>
+  <a class="btn btn-ghost" href="{{ url_for('main.report') }}">Report a suspicious URL</a>
+</div>
+{% endblock %}

@@ -7,5 +7,9 @@ env/
 venv/
 .venv/
 .env
+instance/
+.pytest_cache/
+.coverage
+htmlcov/
 .DS_Store
 Thumbs.db

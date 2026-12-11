@@ -1,0 +1,100 @@
+{% set verdict = result.verdict %}
+{% set verdict_class = verdict | replace('_', '-') %}
+<section class="result" id="result" aria-live="polite">
+  <article
+    class="verdict-card verdict-{{ verdict_class }}"
+    data-url="{{ result.url }}"
+    data-verdict-label="{{ result.verdict_label }}"
+    data-score="{{ result.score_percent }}"
+  >
+    <header class="verdict-head">
+      <div class="verdict-identity">
+        <span class="verdict-badge">
+          <span class="verdict-icon" aria-hidden="true">
+            {% if verdict == 'safe' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.2 2.6 2.6L16.2 9"></path></svg>
+            {% elif verdict == 'caution' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 20H3l9-16.5z"></path><path d="M12 9.5v4"></path><path d="M12 16.5h.01"></path></svg>
+            {% elif verdict == 'suspicious' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.5h.01"></path></svg>
+            {% else %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l4 4v8l-4 4H8l-4-4V7l4-4z"></path><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"></path></svg>
+            {% endif %}
+          </span>
+          <span>{{ result.verdict_label }}</span>
+        </span>
+        <h2 class="verdict-title">{{ result.description }}</h2>
+        <p class="verdict-sub">Rule-based assessment &middot; {{ result.score_percent }} out of 100 risk points</p>
+      </div>
+
+      <div class="score-wrap" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ result.score_percent }}" aria-label="Risk score {{ result.score_percent }} out of 100">
+        <div class="score-number">{{ result.score_percent }}<span>%</span></div>
+        <div class="meter"><span class="meter-fill" style="width: {{ result.score_percent }}%"></span></div>
+        <div class="meter-legend"><span>Low risk</span><span>High risk</span></div>
+      </div>
+    </header>
+
+    <div class="scanned-url">
+      <span class="scanned-url-label">Scanned URL</span>
+      <code>{{ result.url }}</code>
+    </div>
+
+    <div class="verdict-grid">
+      <section class="panel" aria-labelledby="signals-title">
+        <h3 id="signals-title">Signals detected</h3>
+        {% if result.flags %}
+          <ul class="flag-list">
+            {% for flag in result.flags %}
+              <li class="flag-item">
+                <div class="flag-head">
+                  <strong>{{ flag.label }}</strong>
+                  <span class="flag-points">+{{ flag.points }}</span>
+                </div>
+                <p>{{ flag.detail }}</p>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">No suspicious signals were triggered.</p>
+        {% endif %}
+      </section>
+
+      <section class="panel" aria-labelledby="next-title">
+        <h3 id="next-title">What to do next</h3>
+        {% if verdict == 'safe' %}
+          <p class="advice-lead">This URL looks low-risk based on the checks performed.</p>
+          <ul class="advice-list">
+            <li>Confirm the domain is the one you expected to visit.</li>
+            <li>Be careful with unexpected login or payment requests.</li>
+          </ul>
+        {% elif verdict == 'caution' %}
+          <p class="advice-lead">There are weak warning signs worth checking.</p>
+          <ul class="advice-list">
+            <li>Type the official domain manually instead of following the link.</li>
+            <li>Check who sent the link and whether you expected it.</li>
+          </ul>
+        {% elif verdict == 'suspicious' %}
+          <p class="advice-lead">Several signals suggest this link may be unsafe.</p>
+          <ul class="advice-list">
+            <li>Do not sign in until you verify the destination independently.</li>
+            <li>Open the service from its official app or by typing its domain.</li>
+            <li>Treat urgent account or payment requests as suspicious.</li>
+          </ul>
+        {% else %}
+          <p class="advice-lead">This link shows strong phishing patterns.</p>
+          <ul class="advice-list">
+            <li>Do not enter passwords, OTPs, or payment details.</li>
+            <li>If it claims to be a known service, go to the official site directly.</li>
+            <li>Report the message or link to the provider.</li>
+          </ul>
+        {% endif %}
+      </section>
+    </div>
+
+    <footer class="verdict-actions">
+      <button type="button" class="btn btn-ghost js-copy-result">Copy summary</button>
+      <button type="button" class="btn btn-ghost js-share-result">Share result</button>
+      <a class="btn btn-ghost" href="{{ url_for('main.index', url=result.url) }}">Scan again</a>
+    </footer>
+  </article>
+</section>

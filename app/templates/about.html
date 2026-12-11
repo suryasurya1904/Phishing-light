@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}About — Phishing Light{% endblock %}
+{% block description %}About Phishing Light, its privacy model, and the technology behind the URL scanner.{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <p class="eyebrow">About the project</p>
+  <h1>Small tool, clear answers</h1>
+  <p class="page-lead">Phishing Light is a lightweight, educational URL checker. It turns common phishing indicators into a readable score, so anyone can learn what makes a link risky.</p>
+</section>
+
+<div class="about-grid">
+  <section class="card prose-card">
+    <h2>What it is</h2>
+    <p>A Flask web app with a pure-Python rule engine. Paste a link and it returns one of four verdicts — <strong>Safe</strong>, <strong>Caution</strong>, <strong>Suspicious</strong>, or <strong>Likely Phishing</strong> — plus a 0–100 risk score and the exact signals that contributed.</p>
+    <p>It is intentionally not a replacement for a full security product. It is a fast second opinion that explains itself.</p>
+  </section>
+
+  <section class="card prose-card">
+    <h2>Privacy model</h2>
+    <ul class="advice-list">
+      <li>Submitted URLs are analysed in memory and <strong>never fetched</strong>.</li>
+      <li>Scans are <strong>not stored</strong> on the server.</li>
+      <li>Your scan history stays in this browser's <code>localStorage</code> and can be cleared on the History page.</li>
+      <li>The optional report form stores a URL only when you tick the consent box.</li>
+    </ul>
+  </section>
+
+  <section class="card prose-card">
+    <h2>Built with</h2>
+    <ul class="tech-list">
+      <li><span>Backend</span> Python 3.11+, Flask app factory &amp; blueprints</li>
+      <li><span>Detection</span> <code>urllib.parse</code>, <code>re</code>, <code>tldextract</code></li>
+      <li><span>Frontend</span> Jinja2, custom CSS variables, vanilla JavaScript</li>
+      <li><span>Security</span> Flask-WTF CSRF, Flask-Limiter, 2,048-character cap</li>
+      <li><span>Deploy</span> Gunicorn on Render</li>
+      <li><span>Tests</span> pytest</li>
+    </ul>
+  </section>
+
+  <section class="card prose-card">
+    <h2>Good to know</h2>
+    <p>Rules are transparent but imperfect. Attackers adapt, and a short, clean-looking URL can still be malicious. Use the result together with the source of the message and your own judgement.</p>
+    <p>Found a false positive or a missed pattern? Use the <a href="{{ url_for('main.report') }}">report form</a> — it helps tune the rules.</p>
+  </section>
+</div>
+
+<div class="page-cta">
+  <a class="btn btn-primary" href="{{ url_for('main.index') }}">Open the scanner</a>
+  <a class="btn btn-ghost" href="{{ url_for('main.how_it_works') }}">Read how it works</a>
+</div>
+{% endblock %}

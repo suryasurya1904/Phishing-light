@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}{{ code }} — Phishing Light{% endblock %}
+{% block description %}An error occurred while loading this page.{% endblock %}
+
+{% block content %}
+<section class="error-page card" aria-labelledby="error-title">
+  <span class="error-code">{{ code }}</span>
+  <h1 id="error-title">{{ title }}</h1>
+  <p>{{ message }}</p>
+  <div class="page-cta">
+    <a class="btn btn-primary" href="{{ url_for('main.index') }}">Back to the scanner</a>
+    <a class="btn btn-ghost" href="{{ url_for('main.how_it_works') }}">How it works</a>
+  </div>
+</section>
+{% endblock %}
