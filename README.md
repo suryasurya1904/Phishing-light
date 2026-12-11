@@ -212,6 +212,8 @@ This repo includes `render.yaml`, `Procfile`, and `runtime.txt`.
    - **Health Check Path:** `/api/health`
 4. Set `SECRET_KEY` (the blueprint generates one automatically) and deploy.
 
+> Upgrading an existing v1 service? The old start command `gunicorn app:app --bind 0.0.0.0:$PORT` still works — the package exposes a WSGI `app`, and `/api/check`, `/healthz`, and `/bulk-check` remain available. Updating to `gunicorn run:app` is recommended.
+
 Render free-tier cold starts are handled with a friendly “Waking up the server…” message in the scanner.
 
 ## Limitations

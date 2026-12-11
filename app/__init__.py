@@ -106,3 +106,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
 
     return app
+
+
+# WSGI compatibility with the earlier single-file deployment (`gunicorn app:app`).
+# The app factory stays the primary entry point used by `run.py`.
+app = create_app()
